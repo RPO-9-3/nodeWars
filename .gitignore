@@ -1,0 +1,1 @@
+node_modules/echo dist/echo build/echo target/echo .idea/echo .vscode/echo *.logecho .env
