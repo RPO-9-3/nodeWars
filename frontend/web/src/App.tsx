@@ -1,122 +1,68 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState, type FormEvent } from 'react'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+type Player = { id: number, username: string }
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+export default function App() {
+  const [player, setPlayer] = useState<Player | null>(null)
+  const [register, setRegister] = useState(false)
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState('')
 
-      <div className="ticks"></div>
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/auth/me', { signal: controller.signal })
+      .then(async res => {
+        if (res.ok) setPlayer(await res.json())
+        else if (res.status !== 401) throw Error()
+      })
+      .catch(() => { if (!controller.signal.aborted) setError('Сервер недоступен') })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false) })
+    return () => controller.abort()
+  }, [])
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = Object.fromEntries(new FormData(event.currentTarget))
+    setBusy(true)
+    setError('')
+    try {
+      const action = player ? 'logout' : register ? 'register' : 'login'
+      const res = await fetch('/api/auth/' + action, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (res.ok) setPlayer(player ? null : await res.json())
+      else if (res.status === 409) setError('Имя уже занято')
+      else if (res.status === 401) setError('Неверное имя или пароль')
+      else if (res.status === 400) setError('Проверьте имя и пароль. Максимум для пароля — 72 байта.')
+      else setError('Не удалось выполнить запрос')
+    } catch {
+      setError('Нет связи с сервером')
+    } finally { setBusy(false) }
+  }
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+  return <main>
+    <div className="brand"><span>⬡</span> NodeWars</div>
+    <form onSubmit={submit}>
+      <h1>{player ? player.username : register ? 'Создать аккаунт' : 'Вход в игру'}</h1>
+      {!player && <>
+        <label>Имя игрока
+          <input required name="username" autoComplete="username" pattern="[a-zA-Z0-9_]{3,24}" />
+          <small>3–24 символа · латиница, цифры и _</small>
+        </label>
+        <label>Пароль
+          <input key={String(register)} required name="password" type="password" minLength={8}
+            autoComplete={register ? 'new-password' : 'current-password'} />
+          <small>От 8 символов</small>
+        </label>
+      </>}
+      {error && <p role="alert">{error}</p>}
+      <button disabled={busy}>{busy ? 'Подождите…' : player ? 'Выйти' : register ? 'Зарегистрироваться' : 'Войти'}</button>
+      {!player && <button className="switch" type="button" disabled={busy}
+        onClick={() => { setRegister(!register); setError('') }}>
+        {register ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт'}
+      </button>}
+    </form>
+  </main>
 }
-
-export default App
