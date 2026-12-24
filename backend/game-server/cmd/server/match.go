@@ -7,10 +7,11 @@ import (
 )
 
 type node struct {
-	ID   string `json:"id"`
-	X    int    `json:"x"`
-	Row  int    `json:"row"`
-	Base string `json:"base"`
+	ID      string `json:"id"`
+	X       int    `json:"x"`
+	Row     int    `json:"row"`
+	Base    string `json:"base"`
+	Control string `json:"control,omitempty"`
 }
 
 type match struct {
@@ -37,7 +38,7 @@ func newMatch() []byte {
 					m.Links = append(m.Links, [2]int{i, len(m.Nodes)})
 				}
 			}
-			m.Nodes = append(m.Nodes, node{fmt.Sprintf("%c%d", 'A'+row, col+1), x, row, base})
+			m.Nodes = append(m.Nodes, node{fmt.Sprintf("%c%d", 'A'+row, col+1), x, row, base, ""})
 		}
 	}
 	data, err := json.Marshal(m)

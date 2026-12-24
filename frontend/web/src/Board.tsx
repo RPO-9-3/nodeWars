@@ -1,15 +1,35 @@
 import { useState } from 'react'
-import { mapView, type Match } from './mapData'
+import { mapView, type Match, type MapNode } from './mapData'
 import './Board.css'
 
-const labels = { home: 'Ваша база', away: 'База соперника', neutral: 'Нейтральный узел' }
+const bases = { home: 'Ваша база', away: 'База соперника', neutral: 'Нейтральный узел' }
 const px = (x: number) => 50 + x * 50
 const py = (row: number) => 50 + row * 86
 
-export default function Board({ guest, match }: { guest: boolean, match: Match }) {
-  const side = (base: Match['nodes'][number]['base']) => !guest || base === "neutral" ? base : base === "home" ? "away" : "home"
-  const [selectedId, select] = useState(() => match.nodes.find(n => side(n.base) === 'home')!.id)
+type Props = {
+  guest: boolean
+  match: Match
+  canMove: boolean
+  capture: (id: string) => void
+}
+
+export default function Board({ guest, match, canMove, capture }: Props) {
+  function side(node: MapNode) {
+    const control = node.control ?? node.base
+    if (!guest || control === 'neutral') return control
+    return control === 'home' ? 'away' : 'home'
+  }
+  function label(node: MapNode) {
+    if (!node.control) return bases[side(node)]
+    return side(node) === 'home' ? 'Ваш узел' : 'Узел соперника'
+  }
+  const [selectedId, select] = useState(() => match.nodes.find(n => n.base === (guest ? 'away' : 'home'))!.id)
   const { nodes, links, selected, adjacent } = mapView(match, selectedId)
+  const targets = new Set<MapNode>()
+  for (const { a, b } of links) {
+    if (side(a) === 'home' && b.base === 'neutral' && side(b) !== 'home') targets.add(b)
+    if (side(b) === 'home' && a.base === 'neutral' && side(a) !== 'home') targets.add(a)
+  }
   return <section className="board">
     <div className="heading">
       <h1>Карта сети</h1>
@@ -23,25 +43,30 @@ export default function Board({ guest, match }: { guest: boolean, match: Match }
             className={a === selected || b === selected ? 'active' : ''} />)}
         </svg>
         {nodes.map(n => <button key={n.id}
-          className={'node ' + side(n.base) + (adjacent.includes(n) ? ' nearby' : '')}
+          className={'node ' + side(n) + (n.control ? ' claimed' : '') + (canMove && targets.has(n) ? ' target' : '')}
           style={{ left: px(n.x) / 7 + '%', top: py(n.row) / 444 * 100 + '%' }}
-          aria-label={n.id + ' · ' + labels[side(n.base)]} aria-pressed={selected === n}
+          aria-label={n.id + ' · ' + label(n)} aria-pressed={selected === n}
           onClick={() => select(n.id)}>{n.id}</button>)}
       </div>
       <div className="legend">
-        <span className="home">Ваша база</span><span>Нейтральные</span>
-        <span className="away">База соперника</span>
+        <span className="home">Ваши · {nodes.filter(n => side(n) === 'home').length}</span><span>Свободные · {nodes.filter(n => side(n) === 'neutral').length}</span>
+        <span className="away">Соперник · {nodes.filter(n => side(n) === 'away').length}</span>
       </div>
     </div>
     <aside>
       <small>ВЫБРАННЫЙ УЗЕЛ</small>
-      <h2 className={side(selected.base)}>{selected.id}</h2>
-      <div>{labels[side(selected.base)]}</div>
+      <h2 className={side(selected)}>{selected.id}</h2>
+      <div>{label(selected)}</div>
+      <button className="capture" disabled={!canMove || !targets.has(selected)}
+        onClick={() => capture(selected.id)}>Захватить узел</button>
+      <p>{!canMove ? 'Ожидайте своего хода.' : selected.base !== 'neutral' ? 'Базы защищены. Выберите узел с пунктирным кольцом.' :
+        targets.has(selected) ? 'После захвата ход перейдёт сопернику.' :
+        side(selected) === 'home' ? 'Этот узел уже ваш.' : 'Нужна прямая связь с вашим узлом или базой.'}</p>
       <h3>Соседние узлы · {adjacent.length}</h3>
       <div className="routes">
         {adjacent.map(n => <button key={n.id} onClick={() => select(n.id)}>{n.id}</button>)}
       </div>
-      <p>Выберите узел на карте или в списке, чтобы увидеть его связи.</p>
+
     </aside>
   </section>
 }

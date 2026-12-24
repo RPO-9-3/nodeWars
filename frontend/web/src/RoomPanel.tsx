@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 type Room = { match?: Match, ownerId: number, ownerName: string, guestId?: number, guestName?: string, ownerReady?: boolean, guestReady?: boolean, status: 'waiting' | 'ready' | 'playing', code: string, expiresAt: string }
 
 export default function RoomPanel({ playerId }: { playerId: number }) {
-  const [passing, setPassing] = useState(false)
+  const [moving, setMoving] = useState(false)
   const [room, setRoom] = useState<Room | null>(null)
   const [code, setCode] = useState('')
   const [pending, setPending] = useState(false)
@@ -119,21 +119,25 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
     finally { setPending(false) }
   }
 
-  async function pass(match: Match) {
-    setPassing(true)
+  async function move(match: Match, target?: string) {
+    setMoving(true)
     setMessage('')
     try {
       const res = await fetch('/api/rooms/lobby', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: room?.code, action: 'pass', matchId: match.id, turn: match.turn }),
+        body: JSON.stringify({ code: room?.code, action: target ? 'capture' : 'pass', target, matchId: match.id, turn: match.turn }),
       })
+      if (res.status === 422) {
+        setMessage('Этот узел нельзя захватить')
+        return
+      }
       if (!res.ok && res.status !== 409) throw Error()
       const latest: Room | null = await res.json()
       setRoom(current => current?.match?.id === match.id && latest?.match?.id === match.id &&
         latest.match.turn > current.match.turn ? latest : current)
       if (!res.ok) setMessage('Ход уже изменился')
-    } catch { setMessage('Не удалось подтвердить передачу хода') }
-    finally { setPassing(false) }
+    } catch { setMessage('Не удалось подтвердить ход') }
+    finally { setMoving(false) }
   }
 
   const owner = room?.ownerId === playerId
@@ -145,16 +149,17 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
 
   const match = room?.match
   if (room && playing && !match) return <div className="matchbar">Комната создана до обновления игры. Создайте новую комнату. {leave}</div>
+  const canMove = !moving && !pending && connection === 'На связи' && match?.activeId === playerId
   if (room && playing && match) return <>
     <div className="matchbar">
       <b>{room.ownerName} · {room.guestName}</b>
       <span aria-live="polite">Ход {match.turn} · {match.activeId === playerId ? 'Ваш ход' : 'Ход соперника'}</span>
-      <button disabled={passing || pending || connection !== 'На связи' || match.activeId !== playerId}
-        onClick={() => pass(match)}>Передать ход</button>
+      <button disabled={!canMove}
+        onClick={() => move(match)}>Передать ход</button>
       <small>{connection}</small>{leave}
     </div>
     {message && <p role="status">{message}</p>}
-    <Board key={match.id} guest={!owner} match={match} />
+    <Board key={match.id} guest={!owner} match={match} canMove={canMove} capture={id => move(match, id)} />
   </>
 
   return <section className="room-panel">

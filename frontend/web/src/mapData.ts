@@ -1,4 +1,4 @@
-type MapNode = { id: string, x: number, row: number, base: 'home' | 'away' | 'neutral' }
+export type MapNode = { control?: 'home' | 'away', id: string, x: number, row: number, base: 'home' | 'away' | 'neutral' }
 
 export type Match = {
   id: string

@@ -16,7 +16,6 @@
 .board .away { --tone: #ff8598 }
 .node { position: absolute; transform: translate(-50%,-50%); width: 7%; aspect-ratio: 1; padding: 0; border-radius: 50%; border: 2px solid var(--tone); color: var(--tone); background: #11253a; font: bold 2cqw monospace; transition: box-shadow .15s }
 .node.home, .node.away { border-radius: 25%; background: var(--tone); color: #081522 }
-.node.nearby { border-color: #53edc3 }
 .node:hover, .node[aria-pressed=true] { box-shadow: 0 0 0 4px #091523, 0 0 0 6px var(--tone), 0 0 30px var(--tone) }
 .legend { justify-content: center; flex-wrap: wrap; font-size: 13px; padding: 16px 8px; background: #101e2d; border-radius: 0 0 18px 18px }
 .legend span::before { content: ''; display: inline-block; background: var(--tone); width: 9px; height: 9px; margin-right: 6px; border-radius: 50% }
@@ -35,3 +34,7 @@
   .node { width: 9%; font-size: max(10px, 2.5cqw) }
   .board aside { padding: 16px }
 }
+.node.claimed { border-radius: 50% }
+.node.target::after { content: ''; position: absolute; inset: -14%; border: 2px dashed #ffd575; border-radius: 50%; pointer-events: none }
+.capture { margin-top: 18px; width: 100% }
+.capture:disabled { cursor: not-allowed }

@@ -33,10 +33,39 @@ if leaving then
   room.match = nil
   room.guestId, room.guestName, guest = nil, nil, nil
   room.ownerReady, room.guestReady, room.status = false, false, 'waiting'
-elseif ARGV[3] == 'pass' then
+elseif ARGV[3] == 'pass' or ARGV[3] == 'capture' then
   local m = room.match
   if room.status ~= 'playing' or not m or m.id ~= ARGV[5] or m.turn ~= tonumber(ARGV[6]) or m.activeId ~= id then
     return {409,raw}
+  end
+  if ARGV[3] == 'capture' then
+    local side = id == room.ownerId and 'home' or 'away'
+    local target, index
+    for i,node in ipairs(m.nodes) do
+      if node.id == ARGV[7] then
+        target, index = node, i - 1
+        break
+      end
+    end
+    if not target or target.base ~= 'neutral' or target.control == side then
+      return {422,raw}
+    end
+    -- Link indices start at zero, Lua arrays start at one.
+    local adjacent = false
+    for _,edge in ipairs(m.links) do
+      local other
+      if edge[1] == index then other = edge[2]
+      elseif edge[2] == index then other = edge[1] end
+      if other then
+        local node = m.nodes[other + 1]
+        if (node.control or node.base) == side then
+          adjacent = true
+          break
+        end
+      end
+    end
+    if not adjacent then return {422,raw} end
+    target.control = side
   end
   m.turn = m.turn + 1
   m.activeId = id == room.ownerId and room.guestId or room.ownerId
