@@ -1,0 +1,27 @@
+.ranking { margin: 24px auto; text-align: left; padding: 22px; background: #0e1c2b; border: 1px solid #294156; border-radius: 20px; font-variant-numeric: tabular-nums }
+.ranking-title,.ranking nav,.my-place { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.ranking h2 { font-size: 21px; margin: 0 }
+.ranking button { background: #1b344a; color: #b7e9ff; font-size: 13px; padding: 9px 13px }
+.ranking > small { display: block; margin-top: 6px }
+.my-place { margin: 16px 0; padding: 12px; color: #69eacb; background: #123235; border-radius: 10px; font-size: 14px }
+.ranking table { width: 100%; border-collapse: collapse; font-size: 14px }
+.ranking td,.ranking th { padding: 11px 6px; border-bottom: 1px solid #263c50; text-align: center }
+.ranking thead { color: #a3b6ce; font-size: 12px }
+.ranking th:nth-child(2) { text-align: left; overflow-wrap: anywhere; max-width: 22ch }
+.ranking td:last-child { color: #53edc3; font-weight: bold }
+.ranking tbody small { display: none }
+.ranking .mine { background: #153739; color: #8affdf }
+.ranking [data-place] { font-weight: bold }
+.ranking [data-place="1"] { color: #ffda7c }
+.ranking [data-place="2"] { color: #c3deff }
+.ranking [data-place="3"] { color: #ffaa79 }
+.ranking nav { margin-top: 15px; font-size: 13px }
+@media (max-width: 680px) {
+  .ranking { padding: 12px }
+  .ranking h2 { font-size: 16px }
+  .ranking button { padding: 8px; font-size: 12px }
+  .ranking .record { display: none }
+  .ranking tbody small { display: block; margin-top: 3px; font-weight: normal }
+  .ranking th,.ranking td { padding: 9px 4px }
+  .ranking table,.my-place,.ranking > small { font-size: 12px }
+}

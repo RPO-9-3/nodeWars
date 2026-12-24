@@ -42,6 +42,11 @@ class AuthIT {
             .andExpect(jsonPath("$.passwordHash").doesNotExist());
         mvc.perform(get(api+"history")).andExpect(status().isUnauthorized());
         mvc.perform(get(api+"history").cookie(session)).andExpect(jsonPath("$.matches").isEmpty());
+        mvc.perform(get(api+"leaderboard")).andExpect(status().isUnauthorized());
+        mvc.perform(get(api+"leaderboard").cookie(session).param("page", "0"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get(api+"leaderboard").cookie(session))
+            .andExpect(jsonPath("$.current").doesNotExist());
         var db = context.getBean(JdbcTemplate.class);
         long me = db.queryForObject("SELECT id FROM players WHERE username=?", Long.class, name);
         long other = db.queryForObject("INSERT INTO players(username,password_hash) VALUES (?,?) RETURNING id",
@@ -64,6 +69,11 @@ class AuthIT {
             .andExpect(jsonPath("$.matches.length()").value(1))
             .andExpect(jsonPath("$.matches[0].id").value(name+"00"))
             .andExpect(jsonPath("$.hasMore").value(false));
+        mvc.perform(get(api+"leaderboard").cookie(session).param("page", "999999"))
+            .andExpect(jsonPath("$.leaders").isEmpty())
+            .andExpect(jsonPath("$.current.username").value(name))
+            .andExpect(jsonPath("$.current.games").value(11))
+            .andExpect(jsonPath("$.current.points").value(33));
         mvc.perform(post(api+"logout").contentType("application/json").content("{}"))
             .andExpect(status().isNoContent()).andExpect(cookie().maxAge("nw_session", 0));
         mvc.perform(post(api+"register").contentType("application/json")

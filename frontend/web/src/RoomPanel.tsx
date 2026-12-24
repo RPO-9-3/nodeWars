@@ -1,3 +1,4 @@
+import Leaderboard from './Leaderboard'
 import type { Match } from './mapData'
 import Board from './Board'
 import { useEffect, useState } from 'react'
@@ -247,5 +248,6 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
       </form>
     </div>}
     {message && <p role="status">{message}</p>}
+    {!room && <Leaderboard />}
   </section>
 }

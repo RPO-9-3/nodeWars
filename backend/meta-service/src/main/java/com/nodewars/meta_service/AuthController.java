@@ -155,6 +155,46 @@ class AuthController {
                 .body(new History(rows.stream().limit(limit).toList(), rows.size() > limit));
     }
 
+    record Leader(long place, String username, long games, long wins, long draws,
+                  long losses, long points, boolean mine) {}
+    record Leaderboard(List<Leader> leaders, Leader current, long total) {}
+
+    @GetMapping("/leaderboard")
+    ResponseEntity<Leaderboard> leaderboard(@CookieValue(name = "nw_session", defaultValue = "") String token,
+                                            @RequestParam(name = "page", defaultValue = "1") int page) {
+        long id = Objects.requireNonNull(me(token).getBody()).id();
+        if (page < 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        long offset = (page - 1L) * 10;
+        record Row(Leader player, long position, long total) {}
+        var rows = db.query("""
+            WITH scores AS (
+                SELECT participant.id, count(*) games,
+                       count(*) FILTER (WHERE winner_id = participant.id) wins,
+                       count(*) FILTER (WHERE winner_id IS NULL) draws
+                FROM match_results
+                CROSS JOIN LATERAL (VALUES (owner_id), (guest_id)) participant(id)
+                GROUP BY participant.id
+            ), ranked AS (
+                SELECT p.id, username, games, wins, draws, 3*wins + draws points,
+                       rank() OVER (ORDER BY 3*wins + draws DESC) place,
+                       row_number() OVER (ORDER BY 3*wins + draws DESC, lower(username), p.id) pos,
+                       count(*) OVER () total
+                FROM scores JOIN players p ON p.id = scores.id
+            )
+            SELECT *, id = ? AS mine FROM ranked
+            WHERE pos BETWEEN ? AND ? OR id = ? OR pos = 1 ORDER BY pos
+            """, (rs, i) -> new Row(new Leader(rs.getLong("place"), rs.getString("username"),
+                    rs.getLong("games"), rs.getLong("wins"), rs.getLong("draws"),
+                    rs.getLong("games") - rs.getLong("wins") - rs.getLong("draws"),
+                    rs.getLong("points"), rs.getBoolean("mine")), rs.getLong("pos"), rs.getLong("total")),
+                    id, offset + 1, offset + 10, id);
+        var leaders = rows.stream().filter(r -> r.position() > offset && r.position() <= offset + 10)
+                .map(Row::player).toList();
+        var current = rows.stream().map(Row::player).filter(Leader::mine).findFirst().orElse(null);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new Leaderboard(leaders, current, rows.isEmpty() ? 0 : rows.getFirst().total()));
+    }
+
     @PostMapping(value = "/logout", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<Void> logout() {
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO)).build();
