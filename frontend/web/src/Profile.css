@@ -21,3 +21,14 @@
 .profile dl div:last-child dd { color: #ff8598 }
 .profile p { color: #b6c8df; font-size: 14px }
 .profile .refresh { width: 100% }
+.profile .history-link { width: 100%; background: #53edc3; color: #082223; margin-bottom: 10px }
+.profile .back { padding: 10px 0; color: #83d7ff; background: transparent }
+.history { display: grid; gap: 10px; max-height: 60svh; overflow-y: auto; overscroll-behavior: contain }
+.history article { --accent: #aec8e4; background: #091525; border-left: 3px solid var(--accent); border-radius: 10px; padding: 13px; display: grid; gap: 6px }
+.history article.win { --accent: #53edc3 }
+.history article.loss { --accent: #ff8598 }
+.history article div { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.history b { color: var(--accent); font-size: 13px }
+.game header .history strong { margin: 0; white-space: normal; overflow-wrap: anywhere }
+.history time { color: #a3b6ce; font-size: 12px }
+.history span { white-space: nowrap; font: bold 18px monospace }

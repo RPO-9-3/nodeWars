@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import './Profile.css'
+import History from './History'
 
 type Stats = {
   id: number
@@ -14,6 +15,7 @@ type Stats = {
 export default function Profile({ username }: { username: string }) {
   const panel = useRef<HTMLDialogElement>(null)
   const request = useRef<AbortController | null>(null)
+  const [history, setHistory] = useState(false)
   const [stats, setStats] = useState<Stats | null>(null)
   const [error, setError] = useState('')
 
@@ -21,6 +23,7 @@ export default function Profile({ username }: { username: string }) {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
+    setHistory(false)
     setStats(null)
     setError('')
     if (!panel.current?.open) panel.current?.showModal()
@@ -43,11 +46,15 @@ export default function Profile({ username }: { username: string }) {
       </svg>
       <span>{username}</span>
     </button>
-    <dialog className="profile" ref={panel} aria-labelledby="profile-title" onClose={() => request.current?.abort()}>
+    <dialog className="profile" ref={panel} aria-labelledby="profile-title" onClose={() => { request.current?.abort(); setHistory(false) }}>
       <div className="profile-title">
-        <h2 id="profile-title">Профиль игрока</h2>
+        <h2 id="profile-title">{history ? 'История матчей' : 'Профиль игрока'}</h2>
         <button aria-label="Закрыть профиль" onClick={() => panel.current?.close()}>×</button>
       </div>
+      {history ? <>
+        <button className="back" onClick={open}>← К профилю</button>
+        <History />
+      </> : <>
       {stats ? <>
         <div className="identity">
           <div className="avatar">{stats.username[0].toUpperCase()}</div>
@@ -66,7 +73,9 @@ export default function Profile({ username }: { username: string }) {
         </dl>
         {!stats.games && <p>Здесь появятся итоги первой дуэли.</p>}
       </> : <p role="status">{error || 'Загрузка профиля…'}</p>}
+      {stats && <button className="history-link" onClick={() => setHistory(true)}>История матчей</button>}
       {(stats || error) && <button className="refresh" onClick={open}>Обновить статистику</button>}
+      </>}
     </dialog>
   </>
 }

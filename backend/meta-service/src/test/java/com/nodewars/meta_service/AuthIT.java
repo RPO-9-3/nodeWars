@@ -1,6 +1,7 @@
 package com.nodewars.meta_service;
 
 import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,6 +40,30 @@ class AuthIT {
             .andExpect(jsonPath("$.registeredAt").exists())
             .andExpect(jsonPath("$.games").value(0))
             .andExpect(jsonPath("$.passwordHash").doesNotExist());
+        mvc.perform(get(api+"history")).andExpect(status().isUnauthorized());
+        mvc.perform(get(api+"history").cookie(session)).andExpect(jsonPath("$.matches").isEmpty());
+        var db = context.getBean(JdbcTemplate.class);
+        long me = db.queryForObject("SELECT id FROM players WHERE username=?", Long.class, name);
+        long other = db.queryForObject("INSERT INTO players(username,password_hash) VALUES (?,?) RETURNING id",
+            Long.class, name+"B", "unused");
+        for (int i = 0; i < 11; i++) {
+            db.update("""
+                INSERT INTO match_results(match_id, owner_id, guest_id, winner_id,
+                    owner_nodes, guest_nodes, turns, reason, finished_at)
+                VALUES (?, ?, ?, ?, 12, 4, 19, 'surrender', now())
+                """, name + String.format("%02d", i), other, me, me);
+        }
+        mvc.perform(get(api+"history").cookie(session))
+            .andExpect(jsonPath("$.matches.length()").value(10))
+            .andExpect(jsonPath("$.matches[0].opponent").value(name+"B"))
+            .andExpect(jsonPath("$.matches[0].outcome").value("win"))
+            .andExpect(jsonPath("$.matches[0].myNodes").value(4))
+            .andExpect(jsonPath("$.matches[9].id").value(name+"01"))
+            .andExpect(jsonPath("$.hasMore").value(true));
+        mvc.perform(get(api+"history").cookie(session).param("before", name+"01"))
+            .andExpect(jsonPath("$.matches.length()").value(1))
+            .andExpect(jsonPath("$.matches[0].id").value(name+"00"))
+            .andExpect(jsonPath("$.hasMore").value(false));
         mvc.perform(post(api+"logout").contentType("application/json").content("{}"))
             .andExpect(status().isNoContent()).andExpect(cookie().maxAge("nw_session", 0));
         mvc.perform(post(api+"register").contentType("application/json")

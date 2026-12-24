@@ -123,6 +123,38 @@ class AuthController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(profile);
     }
 
+    record MatchEntry(String id, Instant finishedAt, String opponent, String outcome,
+                      int myNodes, int opponentNodes, int turns, String reason) {}
+    record History(List<MatchEntry> matches, boolean hasMore) {}
+
+    @GetMapping("/history")
+    ResponseEntity<History> history(@CookieValue(name = "nw_session", defaultValue = "") String token,
+                                    @RequestParam(name = "before", defaultValue = "") String before) {
+        long id = Objects.requireNonNull(me(token).getBody()).id();
+        int limit = 10;
+        var rows = db.query("""
+            SELECT r.match_id, r.finished_at, opponent.username,
+                   CASE WHEN r.winner_id IS NULL THEN 'draw'
+                        WHEN r.winner_id = ? THEN 'win' ELSE 'loss' END,
+                   CASE WHEN r.owner_id = ? THEN r.owner_nodes ELSE r.guest_nodes END,
+                   CASE WHEN r.owner_id = ? THEN r.guest_nodes ELSE r.owner_nodes END,
+                   r.turns, r.reason
+            FROM match_results r
+            JOIN players opponent ON opponent.id =
+                CASE WHEN r.owner_id = ? THEN r.guest_id ELSE r.owner_id END
+            WHERE ? IN (r.owner_id, r.guest_id)
+              AND (? = '' OR (r.finished_at, r.match_id) < (
+                  SELECT finished_at, match_id FROM match_results
+                  WHERE match_id = ? AND ? IN (owner_id, guest_id)))
+            ORDER BY r.finished_at DESC, r.match_id DESC
+            LIMIT ?
+            """, (rs, i) -> new MatchEntry(rs.getString(1), rs.getTimestamp(2).toInstant(),
+                    rs.getString(3), rs.getString(4), rs.getInt(5), rs.getInt(6),
+                    rs.getInt(7), rs.getString(8)), id, id, id, id, id, before, before, id, limit + 1);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new History(rows.stream().limit(limit).toList(), rows.size() > limit));
+    }
+
     @PostMapping(value = "/logout", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<Void> logout() {
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO)).build();
