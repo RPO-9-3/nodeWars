@@ -65,4 +65,25 @@ func TestCapture(t *testing.T) {
 	}
 	run(1, "capture", 7, "C2", 422)
 	run(1, "capture", 7, "C7", 422)
+
+	for _, target := range []string{"C1", "A2", "C4", "Z9"} {
+		run(1, "fortify", 7, target, 422)
+	}
+	run(2, "fortify", 7, "C4", 409)
+	run(1, "fortify", 7, "C3", 200)
+	if !m.Nodes[13].Shield || m.Turn != 8 {
+		t.Fatal("shield missing")
+	}
+	run(2, "pass", 8, "", 200)
+	run(1, "fortify", 9, "C3", 422)
+	run(1, "pass", 9, "", 200)
+	run(2, "capture", 10, "C3", 200)
+	if m.Nodes[13].Shield || m.Nodes[13].Control != "home" || m.Turn != 11 {
+		t.Fatal("shield failed")
+	}
+	run(1, "pass", 11, "", 200)
+	run(2, "capture", 12, "C3", 200)
+	if m.Nodes[13].Control != "away" {
+		t.Fatal("second attack failed")
+	}
 }

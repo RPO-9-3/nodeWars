@@ -38,3 +38,14 @@
 .node.target::after { content: ''; position: absolute; inset: -14%; border: 2px dashed #ffd575; border-radius: 50%; pointer-events: none }
 .capture { margin-top: 18px; width: 100% }
 .capture:disabled { cursor: not-allowed }
+.node.shielded::before {
+  content: '';
+  position: absolute;
+  width: 48%;
+  height: 54%;
+  top: -25%;
+  right: -17%;
+  z-index: 1;
+  background: linear-gradient(90deg, #fff 50%, #93caff 50%);
+  clip-path: polygon(50% 0, 96% 17%, 88% 70%, 50% 100%, 12% 70%, 4% 17%);
+}

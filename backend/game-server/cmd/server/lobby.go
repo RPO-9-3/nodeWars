@@ -33,12 +33,12 @@ if leaving then
   room.match = nil
   room.guestId, room.guestName, guest = nil, nil, nil
   room.ownerReady, room.guestReady, room.status = false, false, 'waiting'
-elseif ARGV[3] == 'pass' or ARGV[3] == 'capture' then
+elseif ARGV[3] == 'pass' or ARGV[3] == 'capture' or ARGV[3] == 'fortify' then
   local m = room.match
   if room.status ~= 'playing' or not m or m.id ~= ARGV[5] or m.turn ~= tonumber(ARGV[6]) or m.activeId ~= id then
     return {409,raw}
   end
-  if ARGV[3] == 'capture' then
+  if ARGV[3] ~= 'pass' then
     local side = id == room.ownerId and 'home' or 'away'
     local target, index
     for i,node in ipairs(m.nodes) do
@@ -47,25 +47,33 @@ elseif ARGV[3] == 'pass' or ARGV[3] == 'capture' then
         break
       end
     end
-    if not target or target.base ~= 'neutral' or target.control == side then
-      return {422,raw}
-    end
-    -- Link indices start at zero, Lua arrays start at one.
-    local adjacent = false
-    for _,edge in ipairs(m.links) do
-      local other
-      if edge[1] == index then other = edge[2]
-      elseif edge[2] == index then other = edge[1] end
-      if other then
-        local node = m.nodes[other + 1]
-        if (node.control or node.base) == side then
-          adjacent = true
-          break
+    if not target or target.base ~= 'neutral' then return {422,raw} end
+    if ARGV[3] == 'fortify' then
+      if target.control ~= side or target.shield then return {422,raw} end
+      target.shield = true
+    else
+      if target.control == side then return {422,raw} end
+      -- Link indices start at zero, Lua arrays start at one.
+      local adjacent = false
+      for _,edge in ipairs(m.links) do
+        local other
+        if edge[1] == index then other = edge[2]
+        elseif edge[2] == index then other = edge[1] end
+        if other then
+          local node = m.nodes[other + 1]
+          if (node.control or node.base) == side then
+            adjacent = true
+            break
+          end
         end
       end
+      if not adjacent then return {422,raw} end
+      if target.shield then
+        target.shield = nil
+      else
+        target.control = side
+      end
     end
-    if not adjacent then return {422,raw} end
-    target.control = side
   end
   m.turn = m.turn + 1
   m.activeId = id == room.ownerId and room.guestId or room.ownerId

@@ -132,7 +132,7 @@ func registerRooms(mux *http.ServeMux, db *redis.Client) {
 				Turn    int
 			}
 			raw, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
-			if readErr != nil || json.Unmarshal(raw, &input) != nil || (input.Action != "ready" && input.Action != "cancel" && input.Action != "leave" && input.Action != "pass" && input.Action != "capture") {
+			if readErr != nil || json.Unmarshal(raw, &input) != nil || (input.Action != "ready" && input.Action != "cancel" && input.Action != "leave" && input.Action != "pass" && input.Action != "capture" && input.Action != "fortify") {
 				w.WriteHeader(400)
 				return
 			}

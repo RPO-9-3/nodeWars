@@ -119,16 +119,16 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
     finally { setPending(false) }
   }
 
-  async function move(match: Match, target?: string) {
+  async function move(match: Match, action: 'capture' | 'fortify' | 'pass', target?: string) {
     setMoving(true)
     setMessage('')
     try {
       const res = await fetch('/api/rooms/lobby', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: room?.code, action: target ? 'capture' : 'pass', target, matchId: match.id, turn: match.turn }),
+        body: JSON.stringify({ code: room?.code, action, target, matchId: match.id, turn: match.turn }),
       })
       if (res.status === 422) {
-        setMessage('Этот узел нельзя захватить')
+        setMessage(action === 'fortify' ? 'Этот узел нельзя укрепить' : 'Этот узел нельзя атаковать')
         return
       }
       if (!res.ok && res.status !== 409) throw Error()
@@ -155,11 +155,11 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
       <b>{room.ownerName} · {room.guestName}</b>
       <span aria-live="polite">Ход {match.turn} · {match.activeId === playerId ? 'Ваш ход' : 'Ход соперника'}</span>
       <button disabled={!canMove}
-        onClick={() => move(match)}>Передать ход</button>
+        onClick={() => move(match, 'pass')}>Передать ход</button>
       <small>{connection}</small>{leave}
     </div>
     {message && <p role="status">{message}</p>}
-    <Board key={match.id} guest={!owner} match={match} canMove={canMove} capture={id => move(match, id)} />
+    <Board key={match.id} guest={!owner} match={match} canMove={canMove} act={(action, id) => move(match, action, id)} />
   </>
 
   return <section className="room-panel">

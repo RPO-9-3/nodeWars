@@ -10,10 +10,10 @@ type Props = {
   guest: boolean
   match: Match
   canMove: boolean
-  capture: (id: string) => void
+  act: (action: 'capture' | 'fortify', id: string) => void
 }
 
-export default function Board({ guest, match, canMove, capture }: Props) {
+export default function Board({ guest, match, canMove, act }: Props) {
   function side(node: MapNode) {
     const control = node.control ?? node.base
     if (!guest || control === 'neutral') return control
@@ -21,7 +21,7 @@ export default function Board({ guest, match, canMove, capture }: Props) {
   }
   function label(node: MapNode) {
     if (!node.control) return bases[side(node)]
-    return side(node) === 'home' ? 'Ваш узел' : 'Узел соперника'
+    return (side(node) === 'home' ? 'Ваш узел' : 'Узел соперника') + (node.shield ? ' · Щит активен' : '')
   }
   const [selectedId, select] = useState(() => match.nodes.find(n => n.base === (guest ? 'away' : 'home'))!.id)
   const { nodes, links, selected, adjacent } = mapView(match, selectedId)
@@ -30,6 +30,8 @@ export default function Board({ guest, match, canMove, capture }: Props) {
     if (side(a) === 'home' && b.base === 'neutral' && side(b) !== 'home') targets.add(b)
     if (side(b) === 'home' && a.base === 'neutral' && side(a) !== 'home') targets.add(a)
   }
+  const own = selected.base === 'neutral' && side(selected) === 'home'
+  const allowed = own ? !selected.shield : targets.has(selected)
   return <section className="board">
     <div className="heading">
       <h1>Карта сети</h1>
@@ -43,7 +45,7 @@ export default function Board({ guest, match, canMove, capture }: Props) {
             className={a === selected || b === selected ? 'active' : ''} />)}
         </svg>
         {nodes.map(n => <button key={n.id}
-          className={'node ' + side(n) + (n.control ? ' claimed' : '') + (canMove && targets.has(n) ? ' target' : '')}
+          className={'node ' + side(n) + (n.control ? ' claimed' : '') + (n.shield ? ' shielded' : '') + (canMove && targets.has(n) ? ' target' : '')}
           style={{ left: px(n.x) / 7 + '%', top: py(n.row) / 444 * 100 + '%' }}
           aria-label={n.id + ' · ' + label(n)} aria-pressed={selected === n}
           onClick={() => select(n.id)}>{n.id}</button>)}
@@ -57,11 +59,15 @@ export default function Board({ guest, match, canMove, capture }: Props) {
       <small>ВЫБРАННЫЙ УЗЕЛ</small>
       <h2 className={side(selected)}>{selected.id}</h2>
       <div>{label(selected)}</div>
-      <button className="capture" disabled={!canMove || !targets.has(selected)}
-        onClick={() => capture(selected.id)}>Захватить узел</button>
+      <button className="capture" disabled={!canMove || !allowed}
+        onClick={() => act(own ? 'fortify' : 'capture', selected.id)}>
+        {own ? selected.shield ? 'Узел укреплён' : 'Укрепить узел' : selected.shield ? 'Снять щит' : 'Захватить узел'}
+      </button>
       <p>{!canMove ? 'Ожидайте своего хода.' : selected.base !== 'neutral' ? 'Базы защищены. Выберите узел с пунктирным кольцом.' :
-        targets.has(selected) ? 'После захвата ход перейдёт сопернику.' :
-        side(selected) === 'home' ? 'Этот узел уже ваш.' : 'Нужна прямая связь с вашим узлом или базой.'}</p>
+        own ? selected.shield ? 'Щит выдержит одну атаку. Второй щит поставить нельзя.' : 'Потратьте ход, чтобы защитить узел от одной атаки.' :
+        targets.has(selected) ? selected.shield ? 'Атака снимет щит и завершит ход. Узел останется у соперника.' : 'После захвата ход перейдёт сопернику.' :
+        'Нужна прямая связь с вашим узлом или базой.'}</p>
+      <small>Чтобы поставить щит, выберите свой захваченный узел.</small>
       <h3>Соседние узлы · {adjacent.length}</h3>
       <div className="routes">
         {adjacent.map(n => <button key={n.id} onClick={() => select(n.id)}>{n.id}</button>)}
