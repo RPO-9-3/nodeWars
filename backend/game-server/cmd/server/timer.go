@@ -54,6 +54,13 @@ local function save(room,key,ttl)
   else
     redis.call('ZREM',queue,key)
   end
+  if room.status == 'finished' then
+    local m = room.match
+    local event = cjson.encode({id=m.id, owner=room.ownerId, guest=room.guestId,
+      winner=m.result.winnerId, home=m.result.home, away=m.result.away,
+      turns=m.turn, reason=m.result.reason, finished=now})
+    redis.call('ZADD','nodewars:results',now,event)
+  end
   local updated = cjson.encode(room)
   redis.call('SET',key,updated,'PX',ttl)
   local function notify(id)

@@ -21,6 +21,7 @@ class AuthIT {
             {"username":"%s","password":"testing123"}
             """.formatted(name);
         var api = "/api/auth/";
+        mvc.perform(get(api+"profile")).andExpect(status().isUnauthorized());
         mvc.perform(get(api+"me")).andExpect(status().isUnauthorized());
         mvc.perform(post(api+"register").contentType("application/json").content("{}"))
             .andExpect(status().isBadRequest());
@@ -33,6 +34,11 @@ class AuthIT {
             .andExpect(status().isOk()).andReturn().getResponse().getCookie("nw_session");
         mvc.perform(get(api+"me").cookie(session)).andExpect(status().isOk())
             .andExpect(jsonPath("$.username").value(name));
+        mvc.perform(get(api+"profile").cookie(session)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.username").value(name))
+            .andExpect(jsonPath("$.registeredAt").exists())
+            .andExpect(jsonPath("$.games").value(0))
+            .andExpect(jsonPath("$.passwordHash").doesNotExist());
         mvc.perform(post(api+"logout").contentType("application/json").content("{}"))
             .andExpect(status().isNoContent()).andExpect(cookie().maxAge("nw_session", 0));
         mvc.perform(post(api+"register").contentType("application/json")

@@ -105,6 +105,24 @@ class AuthController {
         }
     }
 
+    record Profile(long id, String username, Instant registeredAt, long games,
+                   long wins, long losses, long draws) {}
+
+    @GetMapping("/profile")
+    ResponseEntity<Profile> profile(@CookieValue(name = "nw_session", defaultValue = "") String token) {
+        Player player = Objects.requireNonNull(me(token).getBody());
+        Profile profile = db.queryForObject("""
+            SELECT p.id, p.username, p.created_at, count(r.match_id),
+                   count(*) FILTER (WHERE r.winner_id = p.id),
+                   count(*) FILTER (WHERE r.winner_id <> p.id),
+                   count(r.match_id) FILTER (WHERE r.winner_id IS NULL)
+            FROM players p LEFT JOIN match_results r ON p.id IN (r.owner_id, r.guest_id)
+            WHERE p.id = ? GROUP BY p.id
+            """, (rs, i) -> new Profile(rs.getLong(1), rs.getString(2), rs.getTimestamp(3).toInstant(),
+                    rs.getLong(4), rs.getLong(5), rs.getLong(6), rs.getLong(7)), player.id());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(profile);
+    }
+
     @PostMapping(value = "/logout", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<Void> logout() {
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO)).build();

@@ -1,3 +1,4 @@
+import Profile from './Profile'
 import RoomPanel from './RoomPanel'
 import { useEffect, useState, type FormEvent } from 'react'
 import './App.css'
@@ -46,7 +47,7 @@ export default function App() {
   if (player) return <main className="game">
     <header>
       <div className="brand"><span>⬡</span> NodeWars</div>
-      <strong>{player.username}</strong>
+      <Profile username={player.username} />
       <form onSubmit={submit}><button disabled={busy}>Выйти</button></form>
     </header>
     {error && <p role="alert">{error}</p>}
