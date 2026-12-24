@@ -13,8 +13,36 @@ const timerHelpers = `
 local queue = 'nodewars:deadlines'
 local clock = redis.call('TIME')
 local now = tonumber(clock[1])*1000 + math.floor(tonumber(clock[2])/1000)
+local function conclude(room,loser)
+  local m = room.match
+  local counts = {home=0, away=0, neutral=0}
+  for _,node in ipairs(m.nodes) do
+    local side = node.control or node.base
+    counts[side] = counts[side] + 1
+  end
+  local reason, winner
+  if loser then
+    reason = 'surrender'
+    winner = loser == room.ownerId and room.guestId or room.ownerId
+  else
+    if math.max(counts.home,counts.away) > #m.nodes / 2 then
+      reason = 'majority'
+    elseif m.turn >= 60 then
+      reason = 'limit'
+    else
+      return false
+    end
+    if counts.home > counts.away then winner = room.ownerId end
+    if counts.away > counts.home then winner = room.guestId end
+  end
+  room.status = 'finished'
+  m.result = {reason=reason, winnerId=winner, home=counts.home, away=counts.away}
+  m.activeId, m.deadline = nil, nil
+  return true
+end
 local function advance(room,expired)
   local m = room.match
+  if conclude(room,nil) then return end
   m.turn = m.turn + 1
   m.activeId = m.activeId == room.ownerId and room.guestId or room.ownerId
   m.timedOut = expired
@@ -23,6 +51,8 @@ local function save(room,key,ttl)
   if room.status == 'playing' then
     room.match.deadline = now + 5000
     redis.call('ZADD',queue,room.match.deadline,key)
+  else
+    redis.call('ZREM',queue,key)
   end
   local updated = cjson.encode(room)
   redis.call('SET',key,updated,'PX',ttl)

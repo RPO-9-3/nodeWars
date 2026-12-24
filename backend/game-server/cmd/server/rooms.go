@@ -132,7 +132,7 @@ func registerRooms(mux *http.ServeMux, db *redis.Client) {
 				Turn    int
 			}
 			raw, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
-			if readErr != nil || json.Unmarshal(raw, &input) != nil || (input.Action != "ready" && input.Action != "cancel" && input.Action != "leave" && input.Action != "pass" && input.Action != "capture" && input.Action != "fortify") {
+			if readErr != nil || json.Unmarshal(raw, &input) != nil || (input.Action != "ready" && input.Action != "cancel" && input.Action != "leave" && input.Action != "pass" && input.Action != "capture" && input.Action != "fortify" && input.Action != "surrender") {
 				w.WriteHeader(400)
 				return
 			}
@@ -140,7 +140,7 @@ func registerRooms(mux *http.ServeMux, db *redis.Client) {
 			if input.Action == "ready" {
 				initial = string(newMatch())
 			}
-			result, e := changeLobby.Run(ctx, db, []string{fmt.Sprintf("nodewars:waiting:%d", player.ID)}, player.ID, input.Code, input.Action, initial, input.MatchID, input.Turn, input.Target).Slice()
+			result, e := changeLobby.Run(ctx, db, []string{fmt.Sprintf("nodewars:waiting:%d", player.ID)}, player.ID, input.Code, input.Action, initial, input.MatchID, input.Turn, input.Target, time.Now().UTC().Add(7*time.Minute).Format(time.RFC3339Nano)).Slice()
 			if e != nil {
 				w.WriteHeader(503)
 				return
@@ -186,6 +186,7 @@ var join = redis.NewScript(`
 local raw = redis.call('GET', KEYS[1])
 if not raw then return {404, '{"error":"missing"}'} end
 local room = cjson.decode(raw)
+if room.status == 'finished' then return {404, '{"error":"missing"}'} end
 local guest = tonumber(ARGV[1])
 if guest == room.ownerId or guest == room.guestId then return {200, raw} end
 if room.status ~= 'waiting' or room.guestId then return {409, '{"error":"full"}'} end

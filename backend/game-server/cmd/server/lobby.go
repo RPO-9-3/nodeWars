@@ -23,7 +23,19 @@ local function remove(player)
   end
 end
 local leaving = ARGV[3] == 'leave'
-if leaving then
+if room.status == 'finished' then
+  if not leaving then return {409,raw} end
+  -- Each player can dismiss the result independently.
+  remove(KEYS[1])
+  if redis.call('GET',owner) ~= raw and redis.call('GET',guest) ~= raw then
+    redis.call('DEL',key)
+  end
+  return {200,'null'}
+elseif ARGV[3] == 'surrender' then
+  if room.status ~= 'playing' or room.match.id ~= ARGV[5] then return {409,raw} end
+  conclude(room,id)
+elseif leaving then
+  if room.status == 'playing' then return {409,raw} end
   redis.call('ZREM',queue,key)
   remove(guest)
   if id == room.ownerId then
@@ -82,6 +94,11 @@ else
   local flag = id == room.ownerId and 'ownerReady' or 'guestReady'
   room[flag] = ARGV[3] == 'ready'
   if room.ownerReady and room.guestReady then
+    -- Leave time for sixty turns even when the invitation is about to expire.
+    if ttl < 420000 and ARGV[8] then
+      ttl = 420000
+      room.expiresAt = ARGV[8]
+    end
     room.status = 'playing'
     room.match = cjson.decode(ARGV[4])
     room.match.activeId = room.ownerId

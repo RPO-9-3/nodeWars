@@ -5,7 +5,8 @@ export type Match = {
   turn: number
   deadline?: number
   timedOut?: boolean
-  activeId: number
+  activeId?: number
+  result?: { winnerId?: number, reason: 'surrender' | 'limit' | 'majority', home: number, away: number }
   nodes: MapNode[]
   links: [number, number][]
 }

@@ -2,7 +2,7 @@ import type { Match } from './mapData'
 import Board from './Board'
 import { useEffect, useState } from 'react'
 
-type Room = { serverNow?: number, match?: Match, ownerId: number, ownerName: string, guestId?: number, guestName?: string, ownerReady?: boolean, guestReady?: boolean, status: 'waiting' | 'ready' | 'playing', code: string, expiresAt: string }
+type Room = { serverNow?: number, match?: Match, ownerId: number, ownerName: string, guestId?: number, guestName?: string, ownerReady?: boolean, guestReady?: boolean, status: 'waiting' | 'ready' | 'playing' | 'finished', code: string, expiresAt: string }
 
 export default function RoomPanel({ playerId }: { playerId: number }) {
   const [clockOffset, setClockOffset] = useState(0)
@@ -118,14 +118,15 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
     } catch { setMessage('Выделите и скопируйте код вручную') }
   }
 
-  async function change(action: 'ready' | 'cancel' | 'leave') {
+  async function change(action: 'ready' | 'cancel' | 'leave' | 'surrender') {
     if (!room) return
+    if (action === 'surrender' && !window.confirm('Сдаться? Сопернику будет засчитана победа.')) return
     setPending(true)
     setMessage('')
     try {
       const res = await fetch('/api/rooms/lobby', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: room.code, action }),
+        body: JSON.stringify({ code: room.code, action, matchId: room.match?.id }),
       })
       if (res.ok) setRoom(await res.json())
       else setMessage('Состояние комнаты изменилось. Обновите страницу.')
@@ -148,7 +149,7 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
       if (!res.ok && res.status !== 409) throw Error()
       const latest: Room | null = await res.json()
       setRoom(current => current?.match?.id === match.id && latest?.match?.id === match.id &&
-        latest.match.turn > current.match.turn ? latest : current)
+        (latest.match.turn > current.match.turn || latest.match.result) ? latest : current)
       if (!res.ok) setMessage('Ход уже изменился')
     } catch { setMessage('Не удалось подтвердить ход') }
     finally { setMoving(false) }
@@ -163,6 +164,26 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
 
   const match = room?.match
   if (room && playing && !match) return <div className="matchbar">Комната создана до обновления игры. Создайте новую комнату. {leave}</div>
+  if (room && match?.result) {
+    const { winnerId, reason, home, away } = match.result
+    const draw = winnerId === undefined
+    const won = winnerId === playerId
+    const explanation = reason === 'surrender' ? (won ? 'Соперник сдался' : 'Вы сдались') :
+      reason === 'majority' ? 'Большинство узлов под контролем одного игрока' :
+      draw ? 'После 60 ходов счёт равный' : 'Победа по числу узлов после 60 ходов'
+    return <section className="room-panel result" aria-live="polite">
+      <div className="kicker">МАТЧ ЗАВЕРШЁН · ХОД {match.turn}</div>
+      <h1 className={draw ? '' : won ? 'won' : 'lost'}>{draw ? 'Ничья' : won ? 'Победа' : 'Поражение'}</h1>
+      <p>{explanation}</p>
+      <div className="seats">
+        <article><small>Вы · {owner ? room.ownerName : room.guestName}</small><h2>{owner ? home : away}</h2></article>
+        <article><small>Соперник · {owner ? room.guestName : room.ownerName}</small><h2>{owner ? away : home}</h2></article>
+      </div>
+      <p>Подконтрольные узлы с учётом баз</p>
+      {message && <p role="status">{message}</p>}
+      <button disabled={pending} onClick={() => change('leave')}>Вернуться в лобби</button>
+    </section>
+  }
   const remaining = deadline ? Math.min(5000, Math.max(0, deadline - now - clockOffset)) : 0
   const canMove = (!deadline || remaining > 0) && !moving && !pending && connection === 'На связи' && match?.activeId === playerId
   if (room && playing && match) return <>
@@ -175,9 +196,11 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
       </div> : <small>Таймер включится после хода</small>}
       <button disabled={!canMove}
         onClick={() => move(match, 'pass')}>Передать ход</button>
-      <small>{connection}</small>{leave}
+      <small>{connection}</small>
+      <button className="leave" disabled={pending || moving} onClick={() => change('surrender')}>Сдаться</button>
     </div>
     {message && <p role="status">{message}</p>}
+    <small className="objective">Цель — 15 узлов с базой. После 60 ходов побеждает игрок с большим числом узлов.</small>
     {match.timedOut && <small className="timeout-note">Время предыдущего хода истекло</small>}
     <Board key={match.id} guest={!owner} match={match} canMove={canMove} act={(action, id) => move(match, action, id)} />
   </>

@@ -116,7 +116,13 @@ func TestCapture(t *testing.T) {
 	if m.TimedOut || m.Turn != 15 {
 		t.Fatal("normal move did not reset timer state")
 	}
+	run(2, "surrender", 15, "", 200)
+	run(1, "pass", 15, "", 409)
 	run(2, "leave", 15, "", 200)
+	if db.Exists(ctx, keys[1]).Val() != 1 {
+		t.Fatal("owner lost result")
+	}
+	run(1, "leave", 15, "", 200)
 	if err := db.ZScore(ctx, "nodewars:deadlines", keys[0]).Err(); err != redis.Nil {
 		t.Fatal("timer not removed", err)
 	}
