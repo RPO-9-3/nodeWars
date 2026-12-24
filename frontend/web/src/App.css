@@ -15,3 +15,6 @@ button:disabled { opacity: .6; cursor: wait }
 [role=alert] { color: #ffaaa7; margin: 0 }
 .room-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 20px }
 .room-panel strong { margin-left: 8px; color: #53edc3; font: bold 22px monospace; letter-spacing: 3px; user-select: all }
+.join-room { display: flex; flex-wrap: wrap; width: auto; padding: 0; gap: 8px; border: 0; background: transparent }
+.join-room input { width: 150px; font-family: monospace; letter-spacing: 1px }
+.join-room button { color: #53edc3; background: #153536; border: 1px solid #337969 }

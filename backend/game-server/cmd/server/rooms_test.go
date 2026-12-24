@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -33,6 +34,26 @@ func TestRoomRequiresSession(t *testing.T) {
 		mux.ServeHTTP(w, r)
 		if w.Code != tc.want {
 			t.Errorf("%+v: got %d", tc, w.Code)
+		}
+	}
+}
+
+func TestJoinValidation(t *testing.T) {
+	meta := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"id":42}`))
+	}))
+	defer meta.Close()
+	t.Setenv("META_URL", meta.URL)
+	mux := http.NewServeMux()
+	registerRooms(mux, nil)
+	for _, body := range []string{"{}", `{"code":"ABC"}`, `{"code":"000000"}`, `{"code":"ABCDEF"}{}`, `{"code":"AB:DEF"}`} {
+		req := httptest.NewRequest("POST", "/api/rooms/join", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: "nw_session", Value: "test"})
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		if w.Code != 400 {
+			t.Errorf("%s: got %d", body, w.Code)
 		}
 	}
 }
