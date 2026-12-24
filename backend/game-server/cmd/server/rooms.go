@@ -21,6 +21,7 @@ const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 type room struct {
 	Code      string    `json:"code"`
+	OwnerName string    `json:"ownerName"`
 	OwnerID   int64     `json:"ownerId"`
 	Status    string    `json:"status"`
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -35,7 +36,7 @@ redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
 return {1,ARGV[1]}
 `)
 
-func createRoom(ctx context.Context, db *redis.Client, id int64) (string, int, error) {
+func createRoom(ctx context.Context, db *redis.Client, id int64, name string) (string, int, error) {
 
 	const ttl = 30 * time.Minute
 	for attempt := 0; attempt < 8; attempt++ {
@@ -44,7 +45,7 @@ func createRoom(ctx context.Context, db *redis.Client, id int64) (string, int, e
 		for i, b := range code {
 			code[i] = alphabet[int(b)%len(alphabet)]
 		}
-		value := room{string(code[:]), id, "waiting", time.Now().UTC().Add(ttl)}
+		value := room{string(code[:]), name, id, "waiting", time.Now().UTC().Add(ttl)}
 		data, err := json.Marshal(value)
 		if err != nil {
 			return "", 0, err
@@ -100,7 +101,8 @@ func registerRooms(mux *http.ServeMux, db *redis.Client) {
 			return
 		}
 		var player struct {
-			ID int64 `json:"id"`
+			Name string `json:"username"`
+			ID   int64  `json:"id"`
 		}
 		if res.StatusCode != http.StatusOK || json.NewDecoder(res.Body).Decode(&player) != nil || player.ID <= 0 {
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -121,6 +123,23 @@ func registerRooms(mux *http.ServeMux, db *redis.Client) {
 				return
 			}
 			status = http.StatusOK
+		case "/api/rooms/lobby":
+			var input struct {
+				Code   string
+				Action string
+			}
+			raw, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
+			if readErr != nil || json.Unmarshal(raw, &input) != nil || (input.Action != "ready" && input.Action != "cancel" && input.Action != "leave") {
+				w.WriteHeader(400)
+				return
+			}
+			result, e := changeLobby.Run(ctx, db, []string{fmt.Sprintf("nodewars:waiting:%d", player.ID)}, player.ID, input.Code, input.Action).Slice()
+			if e != nil {
+				w.WriteHeader(503)
+				return
+			}
+			status = int(result[0].(int64))
+			body = result[1].(string)
 		case "/api/rooms/join":
 			var input struct {
 				Code string `json:"code"`
@@ -135,9 +154,9 @@ func registerRooms(mux *http.ServeMux, db *redis.Client) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
-			body, status, err = joinRoom(ctx, db, player.ID, code)
+			body, status, err = joinRoom(ctx, db, player.ID, code, player.Name)
 		default:
-			body, status, err = createRoom(ctx, db, player.ID)
+			body, status, err = createRoom(ctx, db, player.ID, player.Name)
 		}
 		if err != nil {
 			log.Printf("room request: %v", err)
@@ -149,6 +168,7 @@ func registerRooms(mux *http.ServeMux, db *redis.Client) {
 		fmt.Fprintln(w, body)
 	}
 	mux.HandleFunc("POST /api/rooms", handle)
+	mux.HandleFunc("POST /api/rooms/lobby", handle)
 	mux.HandleFunc("POST /api/rooms/join", handle)
 	mux.HandleFunc("GET /api/rooms/current", handle)
 	mux.HandleFunc("GET /api/rooms/ws", handle)
@@ -167,6 +187,7 @@ local owner = 'nodewars:waiting:' .. room.ownerId
 local ttl = redis.call('PTTL', KEYS[1])
 if ttl <= 0 or redis.call('GET', owner) ~= raw then return {404, '{"error":"missing"}'} end
 room.guestId = guest
+room.guestName = ARGV[2]
 room.status = 'ready'
 local updated = cjson.encode(room)
 redis.call('SET', KEYS[1], updated, 'PX', ttl)
@@ -177,9 +198,9 @@ redis.call('PUBLISH', KEYS[2], 'changed')
 return {200, updated}
 `)
 
-func joinRoom(ctx context.Context, db *redis.Client, id int64, code string) (string, int, error) {
+func joinRoom(ctx context.Context, db *redis.Client, id int64, code, name string) (string, int, error) {
 	keys := []string{"nodewars:room:" + code, fmt.Sprintf("nodewars:waiting:%d", id)}
-	result, err := join.Run(ctx, db, keys, id).Slice()
+	result, err := join.Run(ctx, db, keys, id, name).Slice()
 	if err != nil {
 		return "", 0, err
 	}

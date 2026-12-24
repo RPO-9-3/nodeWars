@@ -6,8 +6,9 @@ const labels = { home: 'Ваша база', away: 'База соперника',
 const px = (x: number) => 50 + x * 50
 const py = (row: number) => 50 + row * 86
 
-export default function Board() {
-  const [selected, select] = useState(nodes.find(n => n.base === 'home')!)
+export default function Board({ guest }: { guest: boolean }) {
+  const side = (base: typeof nodes[number]["base"]) => !guest || base === "neutral" ? base : base === "home" ? "away" : "home"
+  const [selected, select] = useState(nodes.find(n => side(n.base) === 'home')!)
   const adjacent = neighbors(selected.id)
   return <section className="board">
     <div className="heading">
@@ -22,9 +23,9 @@ export default function Board() {
             className={a === selected || b === selected ? 'active' : ''} />)}
         </svg>
         {nodes.map(n => <button key={n.id}
-          className={'node ' + n.base + (adjacent.includes(n) ? ' nearby' : '')}
+          className={'node ' + side(n.base) + (adjacent.includes(n) ? ' nearby' : '')}
           style={{ left: px(n.x) / 7 + '%', top: py(n.row) / 444 * 100 + '%' }}
-          aria-label={n.id + ' · ' + labels[n.base]} aria-pressed={selected === n}
+          aria-label={n.id + ' · ' + labels[side(n.base)]} aria-pressed={selected === n}
           onClick={() => select(n)}>{n.id}</button>)}
       </div>
       <div className="legend">
@@ -34,8 +35,8 @@ export default function Board() {
     </div>
     <aside>
       <small>ВЫБРАННЫЙ УЗЕЛ</small>
-      <h2 className={selected.base}>{selected.id}</h2>
-      <div>{labels[selected.base]}</div>
+      <h2 className={side(selected.base)}>{selected.id}</h2>
+      <div>{labels[side(selected.base)]}</div>
       <h3>Соседние узлы · {adjacent.length}</h3>
       <div className="routes">
         {adjacent.map(n => <button key={n.id} onClick={() => select(n)}>{n.id}</button>)}

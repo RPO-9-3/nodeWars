@@ -1,8 +1,9 @@
+import Board from './Board'
 import { useEffect, useState } from 'react'
 
-type Room = { status: 'waiting' | 'ready', code: string, expiresAt: string }
+type Room = { ownerId: number, ownerName: string, guestId?: number, guestName?: string, ownerReady?: boolean, guestReady?: boolean, status: 'waiting' | 'ready' | 'playing', code: string, expiresAt: string }
 
-export default function RoomPanel() {
+export default function RoomPanel({ playerId }: { playerId: number }) {
   const [room, setRoom] = useState<Room | null>(null)
   const [code, setCode] = useState('')
   const [pending, setPending] = useState(false)
@@ -99,24 +100,88 @@ export default function RoomPanel() {
     } catch { setMessage('Выделите и скопируйте код вручную') }
   }
 
-  return <section className="room-panel" aria-live="polite">
+  async function change(action: 'ready' | 'cancel' | 'leave') {
+    if (!room) return
+    setPending(true)
+    setMessage('')
+    try {
+      const res = await fetch('/api/rooms/lobby', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: room.code, action }),
+      })
+      if (res.ok) setRoom(await res.json())
+      else setMessage('Состояние комнаты изменилось. Обновите страницу.')
+    } catch { setMessage('Нет связи с игровым сервером') }
+    finally { setPending(false) }
+  }
+
+  const owner = room?.ownerId === playerId
+  const ready = owner ? room?.ownerReady : room?.guestReady
+  const playing = room?.status === 'playing'
+  const leave = <button className="leave" disabled={pending} onClick={() => change('leave')}>
+    {owner ? 'Закрыть комнату' : 'Покинуть комнату'}
+  </button>
+
+  if (room && playing) return <>
+    <div className="matchbar">
+      <b>{room.ownerName} · {room.guestName}</b>
+      <small>{connection}</small>{leave}
+    </div>
+    {message && <p role="status">{message}</p>}
+    <Board guest={!owner} />
+  </>
+
+  return <section className="room-panel">
+    <div className="kicker">ДУЭЛЬ · 1 НА 1</div>
+    <h1>Игровое лобби</h1>
     {room ? <>
-      <div>Код комнаты <strong>{room.code}</strong></div>
-      <span>{room.status === 'ready' ? 'Оба игрока в комнате · 2/2' : 'Ждём соперника · 1/2'}</span>
-      <small>{connection}</small>
-      <small>Действует до {new Date(room.expiresAt).toLocaleTimeString('ru-RU')}</small>
-      <button onClick={() => copy(room.code)}>Скопировать код</button>
-    </> : <>
-      <button disabled={pending} onClick={() => enter(false)}>
-        Создать комнату
-      </button>
+      <div className="invite">
+        <div><small>Код комнаты</small><strong>{room.code}</strong></div>
+        <button className="secondary" onClick={() => copy(room.code)}>Скопировать код</button>
+        <div><small>{connection}</small><small>До {new Date(room.expiresAt).toLocaleTimeString('ru-RU')}</small></div>
+      </div>
+      <div className="seats" aria-live="polite">
+        {[{ id: room.ownerId, name: room.ownerName, ready: room.ownerReady },
+          { id: room.guestId, name: room.guestName, ready: room.guestReady }].map((seat, i) =>
+          <article key={i} className={seat.id ? '' : 'vacant'}>
+            <small>{i ? 'Гость' : 'Создатель'}{seat.id === playerId && ' · Вы'}</small>
+            <div className="avatar">{seat.id ? seat.name?.[0]?.toUpperCase() || 'N' : '?'}</div>
+            <h2>{seat.id ? seat.name || 'Игрок ' + seat.id : 'Свободное место'}</h2>
+            <span className={seat.ready ? 'confirmed' : ''}>
+              {!seat.id ? 'Ждём подключения' : seat.ready ? '✓ Готов' : 'Не готов'}
+            </span>
+          </article>)}
+      </div>
+      <p>{room.guestId ? 'Оба игрока в комнате · 2/2' : 'Ждём соперника · 1/2'}</p>
+      <small>{room.guestId ? 'Поле откроется, когда оба игрока подтвердят готовность.' : 'Отправьте код комнаты сопернику.'}</small>
+      <div className="actions">
+        <button disabled={pending || !room.guestId || connection !== 'На связи'}
+          onClick={() => change(ready ? 'cancel' : 'ready')}>
+          {ready ? 'Отменить готовность' : 'Я готов'}
+        </button>
+        {leave}
+      </div>
+    </> : <div className="seats">
+      <article>
+        <svg viewBox="0 0 240 96" aria-hidden="true">
+          <path d="M20 48 70 14 120 48 170 14 220 48 170 82 120 48 70 82 20 48H220M70 14V82M170 14V82" />
+          {[[20,48],[70,14],[70,82],[120,48],[170,14],[170,82],[220,48]].map(([x,y]) =>
+            <circle key={x+'-'+y} cx={x} cy={y} r={x === 120 ? 12 : 7} />)}
+        </svg>
+        <h2>Своя комната</h2>
+        <p>Получите код и пригласите друга на дуэль.</p>
+        <button disabled={pending} onClick={() => enter(false)}>Создать комнату</button>
+      </article>
       <form className="join-room" onSubmit={e => { e.preventDefault(); enter(true) }}>
-        <input aria-label="Код комнаты" placeholder="Код комнаты" autoComplete="off"
-          value={code} required minLength={6} maxLength={6} disabled={pending}
-          onChange={e => setCode(e.target.value.toUpperCase())} />
-        <button disabled={pending}>Войти по коду</button>
+        <h2>Есть приглашение?</h2>
+        <p>Введите шесть символов из приглашения.</p>
+        <label>Код комнаты
+          <input placeholder="ABCDEF" autoComplete="off" value={code} required minLength={6} maxLength={6}
+            disabled={pending} onChange={e => setCode(e.target.value.toUpperCase())} />
+        </label>
+        <button disabled={pending} className="secondary">Войти по коду</button>
       </form>
-    </>}
-    {message && <small>{message}</small>}
+    </div>}
+    {message && <p role="status">{message}</p>}
   </section>
 }
