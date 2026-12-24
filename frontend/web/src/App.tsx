@@ -1,3 +1,4 @@
+import RoomPanel from './RoomPanel'
 import { useEffect, useState, type FormEvent } from 'react'
 import './App.css'
 import Board from './Board'
@@ -50,6 +51,7 @@ export default function App() {
       <form onSubmit={submit}><button disabled={busy}>Выйти</button></form>
     </header>
     {error && <p role="alert">{error}</p>}
+    <RoomPanel />
     <Board />
   </main>
 

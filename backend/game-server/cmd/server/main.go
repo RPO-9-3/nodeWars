@@ -39,8 +39,10 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	mux := routes(func(ctx context.Context) error { return client.Ping(ctx).Err() })
+	registerRooms(mux, client)
 	server := &http.Server{
-		Handler:           routes(func(ctx context.Context) error { return client.Ping(ctx).Err() }),
+		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       60 * time.Second,
@@ -66,7 +68,7 @@ func run(ctx context.Context) error {
 	}
 }
 
-func routes(ping func(context.Context) error) http.Handler {
+func routes(ping func(context.Context) error) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

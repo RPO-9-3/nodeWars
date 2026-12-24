@@ -13,3 +13,5 @@ button:hover { filter: brightness(1.12) }
 button:disabled { opacity: .6; cursor: wait }
 .switch { background: transparent; padding: 0; font-size: 14px; color: #8cdbff }
 [role=alert] { color: #ffaaa7; margin: 0 }
+.room-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 20px }
+.room-panel strong { margin-left: 8px; color: #53edc3; font: bold 22px monospace; letter-spacing: 3px; user-select: all }
