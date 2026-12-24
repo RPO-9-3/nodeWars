@@ -186,24 +186,14 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
   }
   const remaining = deadline ? Math.min(5000, Math.max(0, deadline - now - clockOffset)) : 0
   const canMove = (!deadline || remaining > 0) && !moving && !pending && connection === 'На связи' && match?.activeId === playerId
-  if (room && playing && match) return <>
-    <div className="matchbar">
-      <b>{room.ownerName} · {room.guestName}</b>
-      <span aria-live="polite">Ход {match.turn} · {match.activeId === playerId ? 'Ваш ход' : 'Ход соперника'}</span>
-      {deadline ? <div className="turn-clock" data-urgent={remaining <= 2000} role="timer">
-        <b>{Math.ceil(remaining / 1000)} с</b>
-        <progress max={5000} value={remaining} aria-label="Осталось времени на ход" />
-      </div> : <small>Таймер включится после хода</small>}
-      <button disabled={!canMove}
-        onClick={() => move(match, 'pass')}>Передать ход</button>
-      <small>{connection}</small>
-      <button className="leave" disabled={pending || moving} onClick={() => change('surrender')}>Сдаться</button>
-    </div>
-    {message && <p role="status">{message}</p>}
-    <small className="objective">Цель — 15 узлов с базой. После 60 ходов побеждает игрок с большим числом узлов.</small>
-    {match.timedOut && <small className="timeout-note">Время предыдущего хода истекло</small>}
-    <Board key={match.id} guest={!owner} match={match} canMove={canMove} act={(action, id) => move(match, action, id)} />
-  </>
+  if (room && playing && match) return <Board
+    key={match.id} guest={!owner} match={match} canMove={canMove}
+    names={owner ? [room.ownerName, room.guestName] : [room.guestName, room.ownerName]}
+    myTurn={match.activeId === playerId} remaining={remaining}
+    connection={connection} message={message} busy={pending || moving}
+    pass={() => move(match, 'pass')} surrender={() => change('surrender')}
+    act={(action, id) => move(match, action, id)}
+  />
 
   return <section className="room-panel">
     <div className="kicker">ДУЭЛЬ · 1 НА 1</div>
