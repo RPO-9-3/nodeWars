@@ -1,19 +1,17 @@
-// Half-step horizontal coordinates keep the staggered rows on an integer grid.
-export const nodes = [5, 6, 7, 6, 5].flatMap((width, row) =>
-  Array.from({ length: width }, (_, col) => {
-    const x = 7 - width + 2 * col
-    const base = row === 2 && x === 0 ? 'home' : row === 2 && x === 12 ? 'away' : 'neutral'
-    return { id: 'ABCDE'[row] + (col + 1), x, row, base } as const
-  }),
-)
+type MapNode = { id: string, x: number, row: number, base: 'home' | 'away' | 'neutral' }
 
-export const links = nodes.flatMap((a, i) =>
-  nodes.slice(i + 1).filter(b => {
-    const dx = Math.abs(a.x - b.x)
-    return a.row === b.row ? dx === 2 : b.row === a.row + 1 && dx === 1
-  }).map(b => ({ a, b })),
-)
+export type Match = {
+  id: string
+  turn: number
+  activeId: number
+  nodes: MapNode[]
+  links: [number, number][]
+}
 
-export function neighbors(id: string) {
-  return links.flatMap(({ a, b }) => a.id === id ? [b] : b.id === id ? [a] : [])
+export function mapView(match: Match, selectedId: string) {
+  const nodes = match.nodes
+  const links = match.links.map(([a, b]) => ({ a: nodes[a], b: nodes[b] }))
+  const selected = nodes.find(n => n.id === selectedId) ?? nodes[0]
+  const adjacent = links.flatMap(({ a, b }) => a === selected ? [b] : b === selected ? [a] : [])
+  return { nodes, links, selected, adjacent }
 }

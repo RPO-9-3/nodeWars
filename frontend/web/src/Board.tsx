@@ -1,15 +1,15 @@
 import { useState } from 'react'
-import { nodes, links, neighbors } from './mapData'
+import { mapView, type Match } from './mapData'
 import './Board.css'
 
 const labels = { home: 'Ваша база', away: 'База соперника', neutral: 'Нейтральный узел' }
 const px = (x: number) => 50 + x * 50
 const py = (row: number) => 50 + row * 86
 
-export default function Board({ guest }: { guest: boolean }) {
-  const side = (base: typeof nodes[number]["base"]) => !guest || base === "neutral" ? base : base === "home" ? "away" : "home"
-  const [selected, select] = useState(nodes.find(n => side(n.base) === 'home')!)
-  const adjacent = neighbors(selected.id)
+export default function Board({ guest, match }: { guest: boolean, match: Match }) {
+  const side = (base: Match['nodes'][number]['base']) => !guest || base === "neutral" ? base : base === "home" ? "away" : "home"
+  const [selectedId, select] = useState(() => match.nodes.find(n => side(n.base) === 'home')!.id)
+  const { nodes, links, selected, adjacent } = mapView(match, selectedId)
   return <section className="board">
     <div className="heading">
       <h1>Карта сети</h1>
@@ -26,7 +26,7 @@ export default function Board({ guest }: { guest: boolean }) {
           className={'node ' + side(n.base) + (adjacent.includes(n) ? ' nearby' : '')}
           style={{ left: px(n.x) / 7 + '%', top: py(n.row) / 444 * 100 + '%' }}
           aria-label={n.id + ' · ' + labels[side(n.base)]} aria-pressed={selected === n}
-          onClick={() => select(n)}>{n.id}</button>)}
+          onClick={() => select(n.id)}>{n.id}</button>)}
       </div>
       <div className="legend">
         <span className="home">Ваша база</span><span>Нейтральные</span>
@@ -39,7 +39,7 @@ export default function Board({ guest }: { guest: boolean }) {
       <div>{labels[side(selected.base)]}</div>
       <h3>Соседние узлы · {adjacent.length}</h3>
       <div className="routes">
-        {adjacent.map(n => <button key={n.id} onClick={() => select(n)}>{n.id}</button>)}
+        {adjacent.map(n => <button key={n.id} onClick={() => select(n.id)}>{n.id}</button>)}
       </div>
       <p>Выберите узел на карте или в списке, чтобы увидеть его связи.</p>
     </aside>

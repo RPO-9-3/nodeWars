@@ -1,9 +1,11 @@
+import type { Match } from './mapData'
 import Board from './Board'
 import { useEffect, useState } from 'react'
 
-type Room = { ownerId: number, ownerName: string, guestId?: number, guestName?: string, ownerReady?: boolean, guestReady?: boolean, status: 'waiting' | 'ready' | 'playing', code: string, expiresAt: string }
+type Room = { match?: Match, ownerId: number, ownerName: string, guestId?: number, guestName?: string, ownerReady?: boolean, guestReady?: boolean, status: 'waiting' | 'ready' | 'playing', code: string, expiresAt: string }
 
 export default function RoomPanel({ playerId }: { playerId: number }) {
+  const [passing, setPassing] = useState(false)
   const [room, setRoom] = useState<Room | null>(null)
   const [code, setCode] = useState('')
   const [pending, setPending] = useState(false)
@@ -59,7 +61,9 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
         if (signal.aborted) return
         retries = 0
         setConnection('На связи')
-        setRoom(JSON.parse(event.data))
+        const next: Room | null = JSON.parse(event.data)
+        setRoom(current => current?.match && next?.match && current.match.id === next.match.id &&
+          current.match.turn > next.match.turn ? current : next)
       }
       socket.onclose = retry
     }
@@ -115,6 +119,23 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
     finally { setPending(false) }
   }
 
+  async function pass(match: Match) {
+    setPassing(true)
+    setMessage('')
+    try {
+      const res = await fetch('/api/rooms/lobby', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: room?.code, action: 'pass', matchId: match.id, turn: match.turn }),
+      })
+      if (!res.ok && res.status !== 409) throw Error()
+      const latest: Room | null = await res.json()
+      setRoom(current => current?.match?.id === match.id && latest?.match?.id === match.id &&
+        latest.match.turn > current.match.turn ? latest : current)
+      if (!res.ok) setMessage('Ход уже изменился')
+    } catch { setMessage('Не удалось подтвердить передачу хода') }
+    finally { setPassing(false) }
+  }
+
   const owner = room?.ownerId === playerId
   const ready = owner ? room?.ownerReady : room?.guestReady
   const playing = room?.status === 'playing'
@@ -122,13 +143,18 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
     {owner ? 'Закрыть комнату' : 'Покинуть комнату'}
   </button>
 
-  if (room && playing) return <>
+  const match = room?.match
+  if (room && playing && !match) return <div className="matchbar">Комната создана до обновления игры. Создайте новую комнату. {leave}</div>
+  if (room && playing && match) return <>
     <div className="matchbar">
       <b>{room.ownerName} · {room.guestName}</b>
+      <span aria-live="polite">Ход {match.turn} · {match.activeId === playerId ? 'Ваш ход' : 'Ход соперника'}</span>
+      <button disabled={passing || pending || connection !== 'На связи' || match.activeId !== playerId}
+        onClick={() => pass(match)}>Передать ход</button>
       <small>{connection}</small>{leave}
     </div>
     {message && <p role="status">{message}</p>}
-    <Board guest={!owner} />
+    <Board key={match.id} guest={!owner} match={match} />
   </>
 
   return <section className="room-panel">

@@ -125,15 +125,21 @@ func registerRooms(mux *http.ServeMux, db *redis.Client) {
 			status = http.StatusOK
 		case "/api/rooms/lobby":
 			var input struct {
-				Code   string
-				Action string
+				Code    string
+				Action  string
+				MatchID string
+				Turn    int
 			}
 			raw, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
-			if readErr != nil || json.Unmarshal(raw, &input) != nil || (input.Action != "ready" && input.Action != "cancel" && input.Action != "leave") {
+			if readErr != nil || json.Unmarshal(raw, &input) != nil || (input.Action != "ready" && input.Action != "cancel" && input.Action != "leave" && input.Action != "pass") {
 				w.WriteHeader(400)
 				return
 			}
-			result, e := changeLobby.Run(ctx, db, []string{fmt.Sprintf("nodewars:waiting:%d", player.ID)}, player.ID, input.Code, input.Action).Slice()
+			var initial string
+			if input.Action == "ready" {
+				initial = string(newMatch())
+			}
+			result, e := changeLobby.Run(ctx, db, []string{fmt.Sprintf("nodewars:waiting:%d", player.ID)}, player.ID, input.Code, input.Action, initial, input.MatchID, input.Turn).Slice()
 			if e != nil {
 				w.WriteHeader(503)
 				return

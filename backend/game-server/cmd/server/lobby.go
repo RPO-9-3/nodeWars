@@ -30,13 +30,25 @@ if leaving then
     redis.call('DEL',key)
     return {200,'null'}
   end
+  room.match = nil
   room.guestId, room.guestName, guest = nil, nil, nil
   room.ownerReady, room.guestReady, room.status = false, false, 'waiting'
+elseif ARGV[3] == 'pass' then
+  local m = room.match
+  if room.status ~= 'playing' or not m or m.id ~= ARGV[5] or m.turn ~= tonumber(ARGV[6]) or m.activeId ~= id then
+    return {409,raw}
+  end
+  m.turn = m.turn + 1
+  m.activeId = id == room.ownerId and room.guestId or room.ownerId
 else
   if not guest or room.status ~= 'ready' then return {409,'null'} end
   local flag = id == room.ownerId and 'ownerReady' or 'guestReady'
   room[flag] = ARGV[3] == 'ready'
-  if room.ownerReady and room.guestReady then room.status = 'playing' end
+  if room.ownerReady and room.guestReady then
+    room.status = 'playing'
+    room.match = cjson.decode(ARGV[4])
+    room.match.activeId = room.ownerId
+  end
 end
 local updated = cjson.encode(room)
 redis.call('SET',key,updated,'PX',ttl)
