@@ -17,30 +17,60 @@ export default function RoomPanel() {
     return () => clearTimeout(timer)
   }, [room])
 
-  const status = room?.status
+  const [connection, setConnection] = useState('Подключение…')
+  const roomCode = room?.code
   useEffect(() => {
-    if (pending || status === 'ready') return
+    if (pending) return
     const controller = new AbortController()
+    const { signal } = controller
+    let socket: WebSocket | undefined
     let timer: number
-    async function refresh() {
+    let retries = 0
+
+    function retry() {
+      if (signal.aborted) return
+      setConnection('Восстанавливаем связь…')
+      timer = window.setTimeout(restore, Math.min(1000 * 2 ** retries++, 15000))
+    }
+
+    async function restore() {
       try {
-        const res = await fetch('/api/rooms/current', { signal: controller.signal })
+        const res = await fetch('/api/rooms/current', { signal })
+        if (signal.aborted) return
         if (res.status === 401) {
+          setRoom(null)
           setMessage('Сессия истекла. Войдите заново.')
           return
         }
         if (!res.ok) throw Error()
         const current: Room | null = res.status === 204 ? null : await res.json()
-        if (!controller.signal.aborted) setRoom(current)
-        if (!current || current.status === 'ready') return
-      } catch {
-        if (!status) return
-      }
-      if (!controller.signal.aborted) timer = window.setTimeout(refresh, 3000)
+        if (signal.aborted) return
+        setRoom(current)
+        if (current && current.code === roomCode) connect()
+      } catch { retry() }
     }
-    refresh()
-    return () => { controller.abort(); clearTimeout(timer) }
-  }, [pending, status])
+
+    function connect() {
+      const url = new URL('/api/rooms/ws', window.location.href)
+      url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+      socket = new WebSocket(url)
+      socket.onmessage = event => {
+        if (signal.aborted) return
+        retries = 0
+        setConnection('На связи')
+        setRoom(JSON.parse(event.data))
+      }
+      socket.onclose = retry
+    }
+
+    if (roomCode) connect()
+    else restore()
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+      socket?.close()
+    }
+  }, [pending, roomCode])
 
   async function enter(join: boolean) {
     setPending(true)
@@ -73,6 +103,7 @@ export default function RoomPanel() {
     {room ? <>
       <div>Код комнаты <strong>{room.code}</strong></div>
       <span>{room.status === 'ready' ? 'Оба игрока в комнате · 2/2' : 'Ждём соперника · 1/2'}</span>
+      <small>{connection}</small>
       <small>Действует до {new Date(room.expiresAt).toLocaleTimeString('ru-RU')}</small>
       <button onClick={() => copy(room.code)}>Скопировать код</button>
     </> : <>

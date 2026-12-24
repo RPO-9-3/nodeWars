@@ -57,3 +57,24 @@ func TestJoinValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestSocketRequiresSessionAndUpgrade(t *testing.T) {
+	meta := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"id":42}`))
+	}))
+	defer meta.Close()
+	t.Setenv("META_URL", meta.URL)
+	mux := http.NewServeMux()
+	registerRooms(mux, nil)
+	for _, authenticated := range []bool{false, true} {
+		req := httptest.NewRequest("GET", "/api/rooms/ws", nil)
+		if authenticated {
+			req.AddCookie(&http.Cookie{Name: "nw_session", Value: "test"})
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		if !authenticated && w.Code != 401 || authenticated && w.Code != 426 {
+			t.Errorf("authenticated=%t: got %d", authenticated, w.Code)
+		}
+	}
+}

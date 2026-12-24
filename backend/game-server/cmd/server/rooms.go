@@ -109,6 +109,11 @@ func registerRooms(mux *http.ServeMux, db *redis.Client) {
 		var body string
 		var status int
 		switch r.URL.Path {
+		case "/api/rooms/ws":
+			res.Body.Close()
+			cancel()
+			streamRoom(w, r, db, player.ID)
+			return
 		case "/api/rooms/current":
 			body, err = db.Get(ctx, fmt.Sprintf("nodewars:waiting:%d", player.ID)).Result()
 			if errors.Is(err, redis.Nil) {
@@ -146,6 +151,7 @@ func registerRooms(mux *http.ServeMux, db *redis.Client) {
 	mux.HandleFunc("POST /api/rooms", handle)
 	mux.HandleFunc("POST /api/rooms/join", handle)
 	mux.HandleFunc("GET /api/rooms/current", handle)
+	mux.HandleFunc("GET /api/rooms/ws", handle)
 }
 
 // Redis serializes the last-seat check and both players' room updates.
@@ -166,6 +172,8 @@ local updated = cjson.encode(room)
 redis.call('SET', KEYS[1], updated, 'PX', ttl)
 redis.call('SET', owner, updated, 'PX', ttl)
 redis.call('SET', KEYS[2], updated, 'PX', ttl)
+redis.call('PUBLISH', owner, 'changed')
+redis.call('PUBLISH', KEYS[2], 'changed')
 return {200, updated}
 `)
 
