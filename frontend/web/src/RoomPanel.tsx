@@ -2,23 +2,32 @@ import type { Match } from './mapData'
 import Board from './Board'
 import { useEffect, useState } from 'react'
 
-type Room = { match?: Match, ownerId: number, ownerName: string, guestId?: number, guestName?: string, ownerReady?: boolean, guestReady?: boolean, status: 'waiting' | 'ready' | 'playing', code: string, expiresAt: string }
+type Room = { serverNow?: number, match?: Match, ownerId: number, ownerName: string, guestId?: number, guestName?: string, ownerReady?: boolean, guestReady?: boolean, status: 'waiting' | 'ready' | 'playing', code: string, expiresAt: string }
 
 export default function RoomPanel({ playerId }: { playerId: number }) {
+  const [clockOffset, setClockOffset] = useState(0)
+  const [now, setNow] = useState(Date.now)
   const [moving, setMoving] = useState(false)
   const [room, setRoom] = useState<Room | null>(null)
   const [code, setCode] = useState('')
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
 
+  const deadline = room?.match?.deadline
+  useEffect(() => {
+    if (!deadline) return
+    const tick = window.setInterval(() => setNow(Date.now()), 100)
+    return () => clearInterval(tick)
+  }, [deadline])
+
   useEffect(() => {
     if (!room) return
     const timer = window.setTimeout(() => {
       setRoom(null)
       setMessage('Срок действия кода истёк')
-    }, Date.parse(room.expiresAt) - Date.now())
+    }, Date.parse(room.expiresAt) - Date.now() - clockOffset)
     return () => clearTimeout(timer)
-  }, [room])
+  }, [room, clockOffset])
 
   const [connection, setConnection] = useState('Подключение…')
   const roomCode = room?.code
@@ -62,6 +71,11 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
         retries = 0
         setConnection('На связи')
         const next: Room | null = JSON.parse(event.data)
+        if (next?.serverNow) {
+          const local = Date.now()
+          setClockOffset(next.serverNow - local)
+          setNow(local)
+        }
         setRoom(current => current?.match && next?.match && current.match.id === next.match.id &&
           current.match.turn > next.match.turn ? current : next)
       }
@@ -149,16 +163,22 @@ export default function RoomPanel({ playerId }: { playerId: number }) {
 
   const match = room?.match
   if (room && playing && !match) return <div className="matchbar">Комната создана до обновления игры. Создайте новую комнату. {leave}</div>
-  const canMove = !moving && !pending && connection === 'На связи' && match?.activeId === playerId
+  const remaining = deadline ? Math.min(5000, Math.max(0, deadline - now - clockOffset)) : 0
+  const canMove = (!deadline || remaining > 0) && !moving && !pending && connection === 'На связи' && match?.activeId === playerId
   if (room && playing && match) return <>
     <div className="matchbar">
       <b>{room.ownerName} · {room.guestName}</b>
       <span aria-live="polite">Ход {match.turn} · {match.activeId === playerId ? 'Ваш ход' : 'Ход соперника'}</span>
+      {deadline ? <div className="turn-clock" data-urgent={remaining <= 2000} role="timer">
+        <b>{Math.ceil(remaining / 1000)} с</b>
+        <progress max={5000} value={remaining} aria-label="Осталось времени на ход" />
+      </div> : <small>Таймер включится после хода</small>}
       <button disabled={!canMove}
         onClick={() => move(match, 'pass')}>Передать ход</button>
       <small>{connection}</small>{leave}
     </div>
     {message && <p role="status">{message}</p>}
+    {match.timedOut && <small className="timeout-note">Время предыдущего хода истекло</small>}
     <Board key={match.id} guest={!owner} match={match} canMove={canMove} act={(action, id) => move(match, action, id)} />
   </>
 

@@ -3,6 +3,8 @@ export type MapNode = { shield?: boolean, control?: 'home' | 'away', id: string,
 export type Match = {
   id: string
   turn: number
+  deadline?: number
+  timedOut?: boolean
   activeId: number
   nodes: MapNode[]
   links: [number, number][]

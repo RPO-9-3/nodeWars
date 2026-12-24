@@ -41,6 +41,9 @@ func run(ctx context.Context) error {
 	}
 	mux := routes(func(ctx context.Context) error { return client.Ping(ctx).Err() })
 	registerRooms(mux, client)
+	timerCtx, stopTimers := context.WithCancel(ctx)
+	defer stopTimers()
+	go runTimers(timerCtx, client)
 	server := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,

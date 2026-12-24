@@ -3,7 +3,7 @@ package main
 import "github.com/redis/go-redis/v9"
 
 // Change both player snapshots atomically and preserve the original room deadline.
-var changeLobby = redis.NewScript(`
+var changeLobby = redis.NewScript(timerHelpers + `
 local raw = redis.call('GET', KEYS[1])
 if not raw then return {404,'null'} end
 local room = cjson.decode(raw)
@@ -24,6 +24,7 @@ local function remove(player)
 end
 local leaving = ARGV[3] == 'leave'
 if leaving then
+  redis.call('ZREM',queue,key)
   remove(guest)
   if id == room.ownerId then
     remove(owner)
@@ -35,7 +36,7 @@ if leaving then
   room.ownerReady, room.guestReady, room.status = false, false, 'waiting'
 elseif ARGV[3] == 'pass' or ARGV[3] == 'capture' or ARGV[3] == 'fortify' then
   local m = room.match
-  if room.status ~= 'playing' or not m or m.id ~= ARGV[5] or m.turn ~= tonumber(ARGV[6]) or m.activeId ~= id then
+  if room.status ~= 'playing' or not m or (m.deadline and m.deadline <= now) or m.id ~= ARGV[5] or m.turn ~= tonumber(ARGV[6]) or m.activeId ~= id then
     return {409,raw}
   end
   if ARGV[3] ~= 'pass' then
@@ -75,8 +76,7 @@ elseif ARGV[3] == 'pass' or ARGV[3] == 'capture' or ARGV[3] == 'fortify' then
       end
     end
   end
-  m.turn = m.turn + 1
-  m.activeId = id == room.ownerId and room.guestId or room.ownerId
+  advance(room,false)
 else
   if not guest or room.status ~= 'ready' then return {409,'null'} end
   local flag = id == room.ownerId and 'ownerReady' or 'guestReady'
@@ -87,11 +87,6 @@ else
     room.match.activeId = room.ownerId
   end
 end
-local updated = cjson.encode(room)
-redis.call('SET',key,updated,'PX',ttl)
-for _,player in ipairs({owner,guest}) do
-  redis.call('SET',player,updated,'PX',ttl)
-  redis.call('PUBLISH',player,'changed')
-end
+local updated = save(room,key,ttl)
 return {200,leaving and 'null' or updated}
 `)

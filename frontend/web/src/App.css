@@ -49,3 +49,7 @@ article + article .avatar { background: #ff8598 }
   .avatar { width: 44px; height: 48px; font-size: 22px }
   .seats h2 { font-size: 19px }
 }
+.turn-clock { display: flex; align-items: center; gap: 10px; color: #53edc3; font-variant-numeric: tabular-nums }
+.turn-clock[data-urgent=true] { color: #ff9a88 }
+.turn-clock progress { width: 100px; height: 10px; accent-color: currentColor }
+.timeout-note { display: block; text-align: center; color: #ffcb87 }

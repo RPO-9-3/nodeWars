@@ -60,6 +60,18 @@ func streamRoom(w http.ResponseWriter, r *http.Request, db *redis.Client, player
 				}
 				expires = time.After(time.Until(snapshot.ExpiresAt))
 			}
+			if err == nil {
+				// Use the deadline clock even when the browser clock is skewed.
+				var now time.Time
+				now, err = db.Time(sendCtx).Result()
+				if err == nil {
+					var fields map[string]json.RawMessage
+					if err = json.Unmarshal(data, &fields); err == nil {
+						fields["serverNow"], _ = json.Marshal(now.UnixMilli())
+						data, err = json.Marshal(fields)
+					}
+				}
+			}
 			if err == nil || missing {
 				err = conn.Write(sendCtx, websocket.MessageText, data)
 			}

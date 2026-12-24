@@ -16,10 +16,13 @@ type node struct {
 }
 
 type match struct {
-	ID    string   `json:"id"`
-	Nodes []node   `json:"nodes"`
-	Links [][2]int `json:"links"`
-	Turn  int      `json:"turn"`
+	ID       string   `json:"id"`
+	Nodes    []node   `json:"nodes"`
+	Links    [][2]int `json:"links"`
+	Turn     int      `json:"turn"`
+	Deadline int64    `json:"deadline,omitempty"`
+	TimedOut bool     `json:"timedOut,omitempty"`
+	ActiveID int64    `json:"activeId,omitempty"`
 }
 
 func newMatch() []byte {
