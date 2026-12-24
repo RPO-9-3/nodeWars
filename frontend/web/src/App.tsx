@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import './App.css'
+import Board from './Board'
 
 type Player = { id: number, username: string }
 
@@ -42,11 +43,20 @@ export default function App() {
     } finally { setBusy(false) }
   }
 
+  if (player) return <main className="game">
+    <header>
+      <div className="brand"><span>⬡</span> NodeWars</div>
+      <strong>{player.username}</strong>
+      <form onSubmit={submit}><button disabled={busy}>Выйти</button></form>
+    </header>
+    {error && <p role="alert">{error}</p>}
+    <Board />
+  </main>
+
   return <main>
     <div className="brand"><span>⬡</span> NodeWars</div>
     <form onSubmit={submit}>
-      <h1>{player ? player.username : register ? 'Создать аккаунт' : 'Вход в игру'}</h1>
-      {!player && <>
+      <h1>{register ? 'Создать аккаунт' : 'Вход в игру'}</h1>
         <label>Имя игрока
           <input required name="username" autoComplete="username" pattern="[a-zA-Z0-9_]{3,24}" />
           <small>3–24 символа · латиница, цифры и _</small>
@@ -56,13 +66,12 @@ export default function App() {
             autoComplete={register ? 'new-password' : 'current-password'} />
           <small>От 8 символов</small>
         </label>
-      </>}
       {error && <p role="alert">{error}</p>}
-      <button disabled={busy}>{busy ? 'Подождите…' : player ? 'Выйти' : register ? 'Зарегистрироваться' : 'Войти'}</button>
-      {!player && <button className="switch" type="button" disabled={busy}
+      <button disabled={busy}>{busy ? 'Подождите…' : register ? 'Зарегистрироваться' : 'Войти'}</button>
+      <button className="switch" type="button" disabled={busy}
         onClick={() => { setRegister(!register); setError('') }}>
         {register ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт'}
-      </button>}
+      </button>
     </form>
   </main>
 }

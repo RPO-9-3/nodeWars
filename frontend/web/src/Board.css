@@ -1,0 +1,37 @@
+.game { display: block; max-width: 1160px; margin: auto }
+.game header, .heading, .legend, .routes { display: flex; align-items: center; gap: 12px }
+.game header { padding-bottom: 18px; border-bottom: 1px solid #264155 }
+.game header strong { margin-left: auto; overflow: hidden; text-overflow: ellipsis }
+.game header form { display: block; width: auto; padding: 0; border: 0 }
+.game header button, .routes button { background: #1b3146; color: #daedff; padding: 9px 14px }
+.board { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; margin-top: 30px }
+.heading { grid-column: 1/-1; justify-content: space-between }
+.arena, .board aside { border: 1px solid #294156; border-radius: 18px; background: #101e2d }
+.arena { background: radial-gradient(#284153 1px, transparent 1px) center / 18px 18px, #091523 }
+.network { position: relative; aspect-ratio: 700/444; container-type: inline-size }
+.network svg { position: absolute; width: 100%; height: 100%; stroke: #395673; stroke-width: 2 }
+.network .active { stroke: #6cfbd4; stroke-width: 4 }
+.board { --tone: #b0c9df }
+.board .home { --tone: #53edc3 }
+.board .away { --tone: #ff8598 }
+.node { position: absolute; transform: translate(-50%,-50%); width: 7%; aspect-ratio: 1; padding: 0; border-radius: 50%; border: 2px solid var(--tone); color: var(--tone); background: #11253a; font: bold 2cqw monospace; transition: box-shadow .15s }
+.node.home, .node.away { border-radius: 25%; background: var(--tone); color: #081522 }
+.node.nearby { border-color: #53edc3 }
+.node:hover, .node[aria-pressed=true] { box-shadow: 0 0 0 4px #091523, 0 0 0 6px var(--tone), 0 0 30px var(--tone) }
+.legend { justify-content: center; flex-wrap: wrap; font-size: 13px; padding: 16px 8px; background: #101e2d; border-radius: 0 0 18px 18px }
+.legend span::before { content: ''; display: inline-block; background: var(--tone); width: 9px; height: 9px; margin-right: 6px; border-radius: 50% }
+.board aside { padding: 24px }
+.board aside small { letter-spacing: 2px; font-size: 11px }
+.board h2 { font: bold 48px monospace; margin: 14px 0 4px; color: var(--tone) }
+.board h3 { font-size: 16px; margin-top: 28px }
+.routes { flex-wrap: wrap; gap: 8px }
+.routes button:hover { color: #53edc3 }
+.board p { color: #a3b6ce; line-height: 1.55; font-size: 14px }
+@media (max-width: 800px) {
+  .board { grid-template-columns: 1fr; gap: 14px }
+  .game { padding: 12px }
+  .game .brand, .heading h1 { font-size: 19px }
+  .legend { font-size: 11px; gap: 8px }
+  .node { width: 9%; font-size: max(10px, 2.5cqw) }
+  .board aside { padding: 16px }
+}
